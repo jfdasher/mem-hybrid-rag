@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from typing import Annotated
+from typing import Annotated, Literal
 
 import typer
 from sqlalchemy import Engine, create_engine
@@ -74,25 +74,16 @@ def ingest_dir_cmd(
 def query(
     text: Annotated[str, typer.Argument(help="Query string")],
     k: Annotated[int, typer.Option("--k")] = 5,
-    mode: Annotated[str, typer.Option("--mode")] = "hybrid",
+    mode: Annotated[
+        Literal["semantic", "bm25", "hybrid"], typer.Option("--mode")
+    ] = "hybrid",
     doc_id: Annotated[str | None, typer.Option("--doc-id")] = None,
     tag: Annotated[list[str], typer.Option("--tag")] = [],  # noqa: B006
 ) -> None:
     """Query the store. --mode: semantic | bm25 | hybrid"""
-    if mode not in ("semantic", "bm25", "hybrid"):
-        typer.echo(f"Unknown mode {mode!r}. Choose: semantic, bm25, hybrid", err=True)
-        raise typer.Exit(1)
-
     engine, embedder = _get_components()
     filters = Filters(document_id=doc_id, tags=list(tag) or None)
-    chunks = retrieve(
-        engine,
-        embedder,
-        text,
-        mode=mode,  # type: ignore[arg-type]
-        k=k,
-        filters=filters,
-    )
+    chunks = retrieve(engine, embedder, text, mode=mode, k=k, filters=filters)
 
     if not chunks:
         typer.echo("No results.")

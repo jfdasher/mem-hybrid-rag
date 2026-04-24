@@ -9,7 +9,7 @@ from hybridrag import Filters, LocalEmbedder
 from hybridrag.ingest import ingest
 from hybridrag.retrieve import retrieve
 
-pytestmark = pytest.mark.xdist_group("database")
+pytestmark = [pytest.mark.xdist_group("database"), pytest.mark.usefixtures("clean_db")]
 
 
 def test_filter_by_document_id_narrows_results(

@@ -7,8 +7,11 @@ from sqlalchemy import Engine, text
 
 from .embedders import Embedder
 from .fusion import rrf
-from .ingest import _emb_str
 from .schema import Chunk, Filters, row_to_chunk
+
+
+def _emb_str(embedding: list[float]) -> str:
+    return "[" + ",".join(str(x) for x in embedding) + "]"
 
 
 def _compile_filters(filters: Filters | None, params: dict[str, object]) -> list[str]:
@@ -107,7 +110,7 @@ def _retrieve_hybrid(
     k: int,
     filters: Filters | None,
 ) -> list[Chunk]:
-    # Gather more candidates than needed so RRF has enough to work with
+    # Over-fetch so RRF has enough candidates from each retriever to rerank
     candidate_k = k * 3
 
     sem_chunks = _retrieve_semantic(engine, embedder, query, k=candidate_k, filters=filters)
@@ -116,42 +119,28 @@ def _retrieve_hybrid(
     sem_ids: list[UUID] = [c.id for c in sem_chunks]
     bm25_ids: list[UUID] = [c.id for c in bm25_chunks]
 
-    fused_ids = rrf([sem_ids, bm25_ids])[:k]
+    rrf_scores = rrf([sem_ids, bm25_ids])
+    fused_ids = sorted(rrf_scores, key=lambda d: rrf_scores[d], reverse=True)[:k]
     if not fused_ids:
         return []
 
-    # Build a lookup from both result sets
     by_id: dict[UUID, Chunk] = {c.id: c for c in sem_chunks}
     by_id.update({c.id: c for c in bm25_chunks})
 
-    # Fetch any IDs that appeared in bm25 only (already in by_id), then return
-    # in RRF order with the rrf_score attached
-    rrf_scores = _compute_rrf_scores([sem_ids, bm25_ids])
     result: list[Chunk] = []
     for uid in fused_ids:
         base = by_id.get(uid)
         if base is None:
             continue
-        # Replace score field with the rrf_score for the caller's convenience
-        ranked = Chunk(
-            id=base.id,
-            text=base.text,
-            document_id=base.document_id,
-            tags=base.tags,
-            metadata=base.metadata,
-            ingested_at=base.ingested_at,
-            score=rrf_scores[uid],
-            rrf_score=rrf_scores[uid],
+        result.append(
+            Chunk(
+                id=base.id,
+                text=base.text,
+                document_id=base.document_id,
+                tags=base.tags,
+                metadata=base.metadata,
+                ingested_at=base.ingested_at,
+                score=rrf_scores[uid],
+            )
         )
-        result.append(ranked)
     return result
-
-
-def _compute_rrf_scores(
-    ranked_lists: list[list[UUID]], k: int = 60
-) -> dict[UUID, float]:
-    scores: dict[UUID, float] = {}
-    for ranked in ranked_lists:
-        for rank, doc_id in enumerate(ranked, start=1):
-            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank)
-    return scores

@@ -8,7 +8,7 @@ from sqlalchemy import Engine, text
 from hybridrag import LocalEmbedder
 from hybridrag.ingest import ingest_directory
 
-pytestmark = pytest.mark.xdist_group("database")
+pytestmark = [pytest.mark.xdist_group("database"), pytest.mark.usefixtures("clean_db")]
 
 
 def _write(tmp_path: Path, name: str, content: str, encoding: str = "utf-8") -> Path:

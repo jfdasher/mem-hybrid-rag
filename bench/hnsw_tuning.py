@@ -14,14 +14,13 @@ from __future__ import annotations
 
 import os
 import statistics
+import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
-
-# Import after ensuring the package is on the path
-import sys
+from sqlalchemy import Engine, create_engine, text
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
@@ -137,37 +136,33 @@ QUERY_SET = [
     "silence and what is unsaid",
     "the hero's journey",
     "home and belonging",
-][:100]
+]
 
 
 @dataclass
 class IndexConfig:
     label: str
-    setup_fn: object  # callable(engine) -> None
+    setup_fn: Callable[[Engine], None]
 
 
-def _no_index(engine: object) -> None:
-    drop_vector_indexes(engine)  # type: ignore[arg-type]
+def _no_index(engine: Engine) -> None:
+    pass  # harness already called drop_vector_indexes before invoking setup_fn
 
 
-def _ivfflat(engine: object) -> None:
-    drop_vector_indexes(engine)  # type: ignore[arg-type]
-    create_ivfflat_index(engine, lists=100)  # type: ignore[arg-type]
+def _ivfflat(engine: Engine) -> None:
+    create_ivfflat_index(engine, lists=100)
 
 
-def _hnsw_8_32(engine: object) -> None:
-    drop_vector_indexes(engine)  # type: ignore[arg-type]
-    create_hnsw_index(engine, m=8, ef_construction=32)  # type: ignore[arg-type]
+def _hnsw_8_32(engine: Engine) -> None:
+    create_hnsw_index(engine, m=8, ef_construction=32)
 
 
-def _hnsw_16_64(engine: object) -> None:
-    drop_vector_indexes(engine)  # type: ignore[arg-type]
-    create_hnsw_index(engine, m=16, ef_construction=64)  # type: ignore[arg-type]
+def _hnsw_16_64(engine: Engine) -> None:
+    create_hnsw_index(engine, m=16, ef_construction=64)
 
 
-def _hnsw_32_128(engine: object) -> None:
-    drop_vector_indexes(engine)  # type: ignore[arg-type]
-    create_hnsw_index(engine, m=32, ef_construction=128)  # type: ignore[arg-type]
+def _hnsw_32_128(engine: Engine) -> None:
+    create_hnsw_index(engine, m=32, ef_construction=128)
 
 
 INDEX_CONFIGS = [
@@ -179,7 +174,7 @@ INDEX_CONFIGS = [
 ]
 
 
-def _index_size_kb(engine: object) -> float:
+def _index_size_kb(engine: Engine) -> float:
     sql = text("""
         SELECT pg_relation_size(indexrelid)
         FROM pg_stat_user_indexes
@@ -187,22 +182,22 @@ def _index_size_kb(engine: object) -> float:
         ORDER BY pg_relation_size(indexrelid) DESC
         LIMIT 1
     """)
-    with engine.connect() as conn:  # type: ignore[union-attr]
+    with engine.connect() as conn:
         row = conn.execute(sql).fetchone()
     return round(row[0] / 1024, 1) if row else 0.0
 
 
-def _exact_top10(engine: object, embedder: LocalEmbedder, queries: list[str]) -> list[list[object]]:
+def _exact_top10(engine: Engine, embedder: LocalEmbedder, queries: list[str]) -> list[list[object]]:
     """Compute exact nearest-neighbour top-10 for Recall@10 baseline."""
     results = []
     for q in queries:
-        chunks = retrieve(engine, embedder, q, mode="semantic", k=10)  # type: ignore[arg-type]
+        chunks = retrieve(engine, embedder, q, mode="semantic", k=10)
         results.append([c.id for c in chunks])
     return results
 
 
 def _measure(
-    engine: object,
+    engine: Engine,
     embedder: LocalEmbedder,
     queries: list[str],
     exact_results: list[list[object]],
@@ -210,9 +205,9 @@ def _measure(
     latencies: list[float] = []
     recall_sum = 0.0
 
-    for q, exact in zip(queries, exact_results):
+    for q, exact in zip(queries, exact_results, strict=True):
         t0 = time.perf_counter()
-        chunks = retrieve(engine, embedder, q, mode="semantic", k=10)  # type: ignore[arg-type]
+        chunks = retrieve(engine, embedder, q, mode="semantic", k=10)
         latencies.append((time.perf_counter() - t0) * 1000)
         retrieved_ids = {c.id for c in chunks}
         if exact:
@@ -253,6 +248,7 @@ def main() -> None:
 
     for cfg in INDEX_CONFIGS:
         print(f"Benchmarking: {cfg.label} …")
+        drop_vector_indexes(engine)
         t_build = time.perf_counter()
         cfg.setup_fn(engine)
         build_ms = round((time.perf_counter() - t_build) * 1000, 1)
@@ -272,7 +268,9 @@ def main() -> None:
     header = "| Index config | Build (ms) | Size (KB) | p50 (ms) | p95 (ms) | Recall@10 |"
     divider = "|---|---|---|---|---|---|"
     table_rows = [
-        f"| {r['label']} | {r['build_ms']} | {r['size_kb']} | {r['p50_ms']} | {r['p95_ms']} | {r['recall_at_10']} |"
+        "| {} | {} | {} | {} | {} | {} |".format(
+            r["label"], r["build_ms"], r["size_kb"], r["p50_ms"], r["p95_ms"], r["recall_at_10"]
+        )
         for r in rows
     ]
 

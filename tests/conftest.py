@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from uuid import UUID
 
 import filelock
 import pytest
@@ -11,6 +12,7 @@ from hybridrag import LocalEmbedder, OpenAIEmbedder, create_schema
 from hybridrag.ingest import ingest
 
 POSTGRES_IMAGE = "pgvector/pgvector:pg16"
+_LOCAL_DIM = 384
 
 
 @pytest.fixture(scope="session")
@@ -43,7 +45,7 @@ def pg(tmp_path_factory: pytest.TempPathFactory, worker_id: str) -> str:
 @pytest.fixture(scope="session")
 def engine(pg: str) -> Engine:
     e = create_engine(pg)
-    create_schema(e, LocalEmbedder().dimension)
+    create_schema(e, _LOCAL_DIM)
     return e
 
 
@@ -60,7 +62,7 @@ def openai_embedder() -> OpenAIEmbedder:
     return OpenAIEmbedder(api_key=key)
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def clean_db(engine: Engine) -> object:
     yield
     with engine.connect() as conn:
@@ -69,7 +71,7 @@ def clean_db(engine: Engine) -> object:
 
 
 @pytest.fixture
-def seeded_dogs_cats_cars(engine: Engine, local_embedder: LocalEmbedder) -> dict[str, object]:
+def seeded_dogs_cats_cars(engine: Engine, local_embedder: LocalEmbedder) -> dict[str, UUID]:
     return {
         "dogs": ingest(
             engine,

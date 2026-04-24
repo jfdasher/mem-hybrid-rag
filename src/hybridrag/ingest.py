@@ -80,8 +80,6 @@ def ingest_directory(
         meta: dict[str, object] = {"source_path": str(file_path)}
 
         for chunk in chunks:
-            if not chunk.strip():
-                continue
             uid = ingest(
                 engine,
                 embedder,

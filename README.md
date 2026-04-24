@@ -1,10 +1,7 @@
 # mem-hybrid-rag
 
-**Study 2** in a portfolio series building toward [`huginn`](../mem_overview/docs/portfolio-prd.md) — a single-user agent memory system.
-
-Extends Study 1 ([`mem-rag-foundation`](https://github.com/jfdasher/mem-rag-foundation)) into **hybrid retrieval**: BM25 via Postgres `tsvector`, RRF fusion, recursive file ingestion with word-windowed chunking, and a benchmarked HNSW index-tuning harness.
-
-**Resume bullet**: *"Hybrid (semantic + BM25) retrieval with RRF over Postgres `pgvector`/`tsvector`, with published HNSW tuning benchmarks and recursive multi-format ingestion."*
+Hybrid retrieval RAG with RRF over Postgres pg_vector and tsvector, with published HNSW tuning benchmarks.
+Handles recursive multiformat ingestion.
 
 ---
 
@@ -104,9 +101,3 @@ Test modules are intentionally ordered as executable documentation:
 8. `test_file_ingest.py` — file ingestion
 9. `test_pdf.py` — PDF parser
 
----
-
-## Project context
-
-Part of a five-artifact portfolio series:
-`mem-rag-foundation` → **`mem-hybrid-rag`** → `mem-graph` → MCP probe → `huginn`

@@ -7,7 +7,7 @@ from hybridrag import Filters, LocalEmbedder
 from hybridrag.ingest import ingest
 from hybridrag.retrieve import retrieve
 
-pytestmark = pytest.mark.xdist_group("database")
+pytestmark = [pytest.mark.xdist_group("database"), pytest.mark.usefixtures("clean_db")]
 
 
 def test_bm25_finds_rare_term_that_semantic_misses(

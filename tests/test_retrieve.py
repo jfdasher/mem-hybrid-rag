@@ -6,7 +6,7 @@ from sqlalchemy import Engine
 from hybridrag import LocalEmbedder
 from hybridrag.retrieve import retrieve
 
-pytestmark = pytest.mark.xdist_group("database")
+pytestmark = [pytest.mark.xdist_group("database"), pytest.mark.usefixtures("clean_db")]
 
 
 def test_retrieve_nearest_neighbor_matches_seeded_concept(

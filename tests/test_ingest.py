@@ -9,10 +9,10 @@ from sqlalchemy import Engine, text
 from hybridrag import LocalEmbedder
 from hybridrag.ingest import ingest
 
-pytestmark = pytest.mark.xdist_group("database")
+pytestmark = [pytest.mark.xdist_group("database"), pytest.mark.usefixtures("clean_db")]
 
 
-def test_ingest_returns_stable_id(engine: Engine, local_embedder: LocalEmbedder) -> None:
+def test_ingest_returns_uuid(engine: Engine, local_embedder: LocalEmbedder) -> None:
     uid = ingest(engine, local_embedder, "hello world")
     assert isinstance(uid, UUID)
 

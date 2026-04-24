@@ -9,8 +9,13 @@ Usage:
 """
 from __future__ import annotations
 
+import sys
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
+
+from hybridrag.chunker import word_chunks
 
 # Project Gutenberg plain-text URLs (UTF-8 editions)
 BOOKS = [
@@ -25,17 +30,12 @@ CHUNK_WORDS = 200
 OUTPUT_DIR = Path(__file__).parent
 
 
-def word_chunks(text: str, chunk_size: int) -> list[str]:
-    words = text.split()
-    return [" ".join(words[i : i + chunk_size]) for i in range(0, len(words), chunk_size)]
-
-
 def fetch_and_shard(slug: str, url: str) -> int:
     print(f"Fetching {slug} …", flush=True)
     with urllib.request.urlopen(url, timeout=30) as resp:  # noqa: S310
         raw = resp.read().decode("utf-8", errors="replace")
 
-    chunks = word_chunks(raw, CHUNK_WORDS)
+    chunks = word_chunks(raw, chunk_size=CHUNK_WORDS, overlap=0)
     out_file = OUTPUT_DIR / f"{slug}.txt"
     out_file.write_text("\n\n".join(chunks), encoding="utf-8")
     print(f"  → {len(chunks)} chunks written to {out_file.name}")

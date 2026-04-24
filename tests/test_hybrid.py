@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 import pytest
 from sqlalchemy import Engine
 
@@ -7,36 +9,17 @@ from hybridrag import LocalEmbedder
 from hybridrag.ingest import ingest
 from hybridrag.retrieve import retrieve
 
-pytestmark = pytest.mark.xdist_group("database")
-
-
-def _seed(engine: Engine, embedder: LocalEmbedder) -> dict[str, object]:
-    return {
-        "dogs": ingest(
-            engine, embedder,
-            "Dogs love to fetch balls and go for walks in the park",
-            document_id="dogs",
-        ),
-        "cats": ingest(
-            engine, embedder,
-            "Cats are independent felines that sleep most of the day",
-            document_id="cats",
-        ),
-        "cars": ingest(
-            engine, embedder,
-            "Cars are motor vehicles that run on gasoline or electricity",
-            document_id="cars",
-        ),
-    }
+pytestmark = [pytest.mark.xdist_group("database"), pytest.mark.usefixtures("clean_db")]
 
 
 def test_hybrid_matches_semantic_when_query_is_paraphrase(
-    engine: Engine, local_embedder: LocalEmbedder
+    engine: Engine,
+    local_embedder: LocalEmbedder,
+    seeded_dogs_cats_cars: dict[str, UUID],
 ) -> None:
-    seed = _seed(engine, local_embedder)
     # "canine companion" is a paraphrase for dog — semantic wins, BM25 gets nothing
     results = retrieve(engine, local_embedder, "canine companion", mode="hybrid", k=3)
-    assert results[0].id == seed["dogs"]
+    assert results[0].id == seeded_dogs_cats_cars["dogs"]
 
 
 def test_hybrid_matches_bm25_when_query_is_exact_keyword(

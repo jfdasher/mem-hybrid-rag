@@ -7,8 +7,6 @@ import pytest
 
 from hybridrag.parsers.pdf import EncryptedPDFError, parse
 
-pytestmark = pytest.mark.xdist_group("database")
-
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "test_data"
 SIMPLE_TEXT_PDF = FIXTURES / "simple_text.pdf"
 BLANK_PDF = FIXTURES / "blank.pdf"

@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import pdf as _pdf
-from . import text as _text
+from . import pdf, text
 
 _PARSERS = {
-    ".md": _text.parse,
-    ".txt": _text.parse,
-    ".pdf": _pdf.parse,
+    ".md": text.parse,
+    ".txt": text.parse,
+    ".pdf": pdf.parse,
 }
 
 

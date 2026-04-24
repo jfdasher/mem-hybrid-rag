@@ -41,7 +41,8 @@ class LocalEmbedder(Embedder):
     def dimension(self) -> int:
         if self._dimension is None:
             self.initialize()
-        assert self._dimension is not None
+        if self._dimension is None:
+            raise RuntimeError("dimension unavailable after initialize()")
         return self._dimension
 
     def embed(self, texts: list[str]) -> list[list[float]]:

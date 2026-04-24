@@ -9,7 +9,7 @@ from hybridrag.ingest import ingest
 from hybridrag.retrieve import retrieve
 from hybridrag.schema import create_schema
 
-pytestmark = pytest.mark.xdist_group("database")
+pytestmark = [pytest.mark.xdist_group("database"), pytest.mark.usefixtures("clean_db")]
 
 
 def test_embedders_implement_abc(
@@ -38,20 +38,21 @@ def test_same_query_different_providers_agree_on_top_category(
         ("Cats are independent felines that prefer solitude", "cats"),
         ("Cars are wheeled vehicles powered by internal combustion", "cars"),
     ]
-    for provider in (local_embedder, openai_embedder):
+    try:
+        for provider in (local_embedder, openai_embedder):
+            with engine.connect() as conn:
+                conn.execute(text("DROP TABLE IF EXISTS chunks"))
+                conn.commit()
+            create_schema(engine, provider.dimension)
+
+            for content, doc_id in corpus:
+                ingest(engine, provider, content, document_id=doc_id)
+
+            results = retrieve(engine, provider, "puppy dog", mode="semantic", k=1)
+            assert results[0].document_id == "dogs"
+    finally:
+        # Restore to local-embedder dimension for remaining tests
         with engine.connect() as conn:
             conn.execute(text("DROP TABLE IF EXISTS chunks"))
             conn.commit()
-        create_schema(engine, provider.dimension)
-
-        for content, doc_id in corpus:
-            ingest(engine, provider, content, document_id=doc_id)
-
-        results = retrieve(engine, provider, "puppy dog", mode="semantic", k=1)
-        assert results[0].document_id == "dogs"
-
-    # Restore to local-embedder dimension for remaining tests
-    with engine.connect() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS chunks"))
-        conn.commit()
-    create_schema(engine, local_embedder.dimension)
+        create_schema(engine, local_embedder.dimension)

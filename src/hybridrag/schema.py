@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -18,7 +18,6 @@ class Chunk:
     metadata: dict[str, object]
     ingested_at: datetime
     score: float  # cosine similarity for semantic; ts_rank for bm25; rrf score for hybrid
-    rrf_score: float | None = None
 
 
 @dataclass
@@ -75,13 +74,6 @@ def create_hnsw_index(engine: Engine, m: int = 16, ef_construction: int = 64) ->
         conn.commit()
 
 
-def drop_hnsw_index(engine: Engine) -> None:
-    """Drop the HNSW index (used by benchmark harness to reset between runs)."""
-    with engine.connect() as conn:
-        conn.execute(text("DROP INDEX IF EXISTS ix_chunks_hnsw"))
-        conn.commit()
-
-
 def create_ivfflat_index(engine: Engine, lists: int = 100) -> None:
     """Add an IVFFlat index on the embedding column."""
     with engine.connect() as conn:
@@ -103,7 +95,7 @@ def drop_vector_indexes(engine: Engine) -> None:
         conn.commit()
 
 
-def row_to_chunk(row: Any, score_col: str = "score") -> Chunk:
+def row_to_chunk(row: Any) -> Chunk:
     meta = row.metadata
     if isinstance(meta, str):
         meta = json.loads(meta)
@@ -115,12 +107,5 @@ def row_to_chunk(row: Any, score_col: str = "score") -> Chunk:
         tags=list(tags_val) if tags_val else [],
         metadata=meta,
         ingested_at=row.ingested_at,
-        score=float(getattr(row, score_col)),
+        score=float(row.score),
     )
-
-
-@dataclass
-class _RankedChunk:
-    chunk: Chunk
-    semantic_rank: int | None = field(default=None)
-    bm25_rank: int | None = field(default=None)
